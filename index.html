@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Расписание недели</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root{
+  --bg-deep:#101c17;
+  --bg-panel:#182720;
+  --bg-card:#20332a;
+  --bg-card-soft:#1c2c25;
+  --twilight:#6b6099;
+  --twilight-soft:#463d63;
+  --sage:#84a892;
+  --sage-dim:#5c7d6a;
+  --gold:#cba86b;
+  --text:#eae4d2;
+  --text-muted:#8fa398;
+  --border:#33473c;
+  --danger:#c9836f;
+  --radius:14px;
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(ellipse 900px 500px at 15% -10%, rgba(107,96,153,0.25), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(203,168,107,0.08), transparent 55%),
+    linear-gradient(180deg, #0d1613 0%, #142621 40%, #1a2432 75%, #1f1c33 100%);
+  background-attachment:fixed;
+  font-family:'IBM Plex Sans', sans-serif;
+  color:var(--text);
+  padding:28px 16px 80px;
+}
+
+.wrap{max-width:760px;margin:0 auto;}
+
+header.top{margin-bottom:26px;}
+header.top h1{
+  font-family:'Fraunces', serif;
+  font-weight:600;
+  font-size:clamp(28px,5vw,38px);
+  margin:0 0 4px;
+  letter-spacing:0.2px;
+}
+header.top p{
+  margin:0;
+  color:var(--text-muted);
+  font-size:14px;
+}
+
+.save-status{
+  position:fixed;
+  top:16px;
+  right:16px;
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  color:var(--sage);
+  font-size:12px;
+  padding:6px 12px;
+  border-radius:20px;
+  opacity:0;
+  transform:translateY(-6px);
+  transition:opacity .35s ease, transform .35s ease;
+  pointer-events:none;
+  z-index:50;
+  font-family:'IBM Plex Mono', monospace;
+}
+.save-status.show{opacity:1;transform:translateY(0);}
+
+/* controls */
+.controls{
+  display:flex;
+  gap:10px;
+  margin-bottom:22px;
+  flex-wrap:wrap;
+}
+.control-group{
+  flex:1 1 220px;
+  min-width:180px;
+}
+.control-group label{
+  display:block;
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:0.08em;
+  color:var(--text-muted);
+  margin-bottom:6px;
+}
+.select-row{display:flex; gap:8px;}
+select.menu-select{
+  appearance:none;
+  -webkit-appearance:none;
+  flex:1;
+  background:var(--bg-card) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="%2384a892" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>') no-repeat right 14px center;
+  border:1px solid var(--border);
+  color:var(--text);
+  font-family:'IBM Plex Sans', sans-serif;
+  font-size:14.5px;
+  padding:10px 34px 10px 14px;
+  border-radius:10px;
+  cursor:pointer;
+  outline:none;
+}
+select.menu-select:focus{border-color:var(--sage);}
+select.menu-select option{background:#1c2c25; color:var(--text);}
+
+.icon-btn{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  color:var(--sage);
+  width:40px;
+  border-radius:10px;
+  cursor:pointer;
+  font-size:16px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.icon-btn:hover{background:var(--bg-card-soft); border-color:var(--sage);}
+.icon-btn:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible{
+  outline:2px solid var(--gold); outline-offset:2px;
+}
+
+/* day panel */
+.day-panel{
+  position:relative;
+  padding-left:22px;
+}
+.day-panel::before{
+  content:"";
+  position:absolute;
+  left:5px;
+  top:6px;
+  bottom:6px;
+  width:1px;
+  background:linear-gradient(180deg, var(--sage-dim), var(--twilight-soft));
+  opacity:0.6;
+}
+
+.row-card{
+  position:relative;
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  margin-bottom:12px;
+  overflow:hidden;
+  transition:border-color .2s ease;
+}
+.row-card::before{
+  content:"";
+  position:absolute;
+  left:-22px;
+  top:22px;
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:var(--sage);
+  box-shadow:0 0 0 3px rgba(132,168,146,0.15);
+}
+.row-card.expanded::before{background:var(--gold); box-shadow:0 0 0 3px rgba(203,168,107,0.18);}
+.row-card:hover{border-color:var(--sage-dim);}
+
+.row-head{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:12px 12px 12px 16px;
+}
+.time-input{
+  background:transparent;
+  border:none;
+  color:var(--gold);
+  font-family:'IBM Plex Mono', monospace;
+  font-size:14.5px;
+  width:78px;
+  flex-shrink:0;
+  cursor:pointer;
+}
+.time-input::-webkit-calendar-picker-indicator{filter:invert(0.7) sepia(1) saturate(2) hue-rotate(10deg); opacity:0.6;}
+
+.title-input{
+  flex:1;
+  background:transparent;
+  border:none;
+  color:var(--text);
+  font-family:'IBM Plex Sans', sans-serif;
+  font-size:15px;
+  font-weight:500;
+  min-width:0;
+  padding:4px 0;
+}
+.title-input::placeholder{color:var(--text-muted); font-weight:400;}
+
+.chevron-btn{
+  background:none;
+  border:none;
+  color:var(--text-muted);
+  cursor:pointer;
+  padding:6px;
+  display:flex;
+  align-items:center;
+  transition:transform .25s ease;
+  flex-shrink:0;
+}
+.row-card.expanded .chevron-btn{transform:rotate(180deg); color:var(--sage);}
+
+.delete-btn{
+  background:none;
+  border:none;
+  color:var(--text-muted);
+  cursor:pointer;
+  padding:6px;
+  flex-shrink:0;
+  opacity:0.6;
+  font-size:15px;
+}
+.delete-btn:hover{color:var(--danger); opacity:1;}
+
+.row-body{
+  max-height:0;
+  overflow:hidden;
+  transition:max-height .3s ease;
+}
+.row-card.expanded .row-body{max-height:600px;}
+.row-body-inner{
+  padding:0 16px 16px 16px;
+  border-top:1px solid var(--border);
+  padding-top:12px;
+}
+.notes-area{
+  width:100%;
+  min-height:70px;
+  background:var(--bg-card-soft);
+  border:1px solid var(--border);
+  border-radius:10px;
+  color:var(--text);
+  font-family:'IBM Plex Sans', sans-serif;
+  font-size:14px;
+  padding:10px 12px;
+  resize:vertical;
+}
+.notes-area::placeholder{color:var(--text-muted);}
+
+.photo-zone{margin-top:10px;}
+.photo-label{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  background:var(--bg-card-soft);
+  border:1px dashed var(--sage-dim);
+  color:var(--sage);
+  font-size:13px;
+  padding:8px 12px;
+  border-radius:9px;
+  cursor:pointer;
+}
+.photo-label:hover{border-color:var(--sage);}
+.photo-label input{display:none;}
+
+.photo-preview{
+  position:relative;
+  display:inline-block;
+  margin-top:10px;
+}
+.photo-preview img{
+  max-width:100%;
+  max-height:180px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  display:block;
+}
+.photo-remove{
+  position:absolute;
+  top:-8px;
+  right:-8px;
+  background:var(--danger);
+  color:#1a1310;
+  border:none;
+  border-radius:50%;
+  width:22px;height:22px;
+  font-size:13px;
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+
+.add-row-btn{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:transparent;
+  border:1px dashed var(--border);
+  color:var(--text-muted);
+  font-family:'IBM Plex Sans', sans-serif;
+  font-size:14px;
+  padding:12px 16px;
+  border-radius:var(--radius);
+  cursor:pointer;
+  width:100%;
+  margin-top:4px;
+}
+.add-row-btn:hover{border-color:var(--sage); color:var(--sage);}
+
+.empty-note{
+  color:var(--text-muted);
+  font-size:14px;
+  padding:18px 0 14px 4px;
+  font-style:italic;
+}
+
+.week-actions{
+  display:flex;
+  gap:8px;
+  margin-top:8px;
+  font-size:12px;
+}
+.text-link-btn{
+  background:none;border:none;color:var(--text-muted);
+  font-size:12px;cursor:pointer;text-decoration:underline;
+  padding:2px 0;
+}
+.text-link-btn:hover{color:var(--sage);}
+
+footer.hint{
+  margin-top:36px;
+  text-align:center;
+  color:var(--text-muted);
+  font-size:12px;
+  line-height:1.6;
+}
+
+@media (max-width:520px){
+  .controls{flex-direction:column;}
+  .row-head{gap:8px; padding:12px 10px 12px 14px;}
+  .time-input{width:66px; font-size:13.5px;}
+}
+</style>
+</head>
+<body>
+
+<div class="save-status" id="saveStatus">сохранено</div>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Расписание недели</h1>
+    <p>Планы с понедельника по пятницу — по неделям и дням</p>
+  </header>
+
+  <div class="controls">
+    <div class="control-group">
+      <label for="weekSelect">Неделя</label>
+      <div class="select-row">
+        <select class="menu-select" id="weekSelect"></select>
+        <button class="icon-btn" id="addWeekBtn" title="Добавить неделю">＋</button>
+      </div>
+      <div class="week-actions">
+        <button class="text-link-btn" id="renameWeekBtn">переименовать</button>
+        <button class="text-link-btn" id="deleteWeekBtn">удалить неделю</button>
+      </div>
+    </div>
+    <div class="control-group">
+      <label for="daySelect">День</label>
+      <div class="select-row">
+        <select class="menu-select" id="daySelect"></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="day-panel" id="dayPanel"></div>
+
+  <button class="add-row-btn" id="addRowBtn">＋ Добавить строку</button>
+
+  <footer class="hint">Изменения сохраняются автоматически.</footer>
+</div>
+
+<script>
+const DAY_KEYS = ['mon','tue','wed','thu','fri'];
+const DAY_LABELS = {mon:'Понедельник', tue:'Вторник', wed:'Среда', thu:'Четверг', fri:'Пятница'};
+const STORAGE_KEY = 'weekly-schedule-data';
+
+let state = null;
+let currentWeekId = null;
+let currentDay = 'mon';
+let saveTimer = null;
+
+function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
+
+function defaultState(){
+  const weekId = uid();
+  const days = {};
+  DAY_KEYS.forEach(d => days[d] = []);
+  return {
+    weeks: [
+      { id: weekId, label: 'Неделя 1', days: days }
+    ]
+  };
+}
+
+function getCurrentWeek(){
+  return state.weeks.find(w => w.id === currentWeekId) || state.weeks[0];
+}
+
+async function loadState(){
+  try{
+    const result = await window.storage.get(STORAGE_KEY, false);
+    if(result && result.value){
+      state = JSON.parse(result.value);
+      if(!state.weeks || !state.weeks.length){ state = defaultState(); }
+    } else {
+      state = defaultState();
+    }
+  } catch(e){
+    state = defaultState();
+  }
+  currentWeekId = state.weeks[0].id;
+  currentDay = 'mon';
+}
+
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveState, 500);
+}
+
+async function saveState(){
+  try{
+    const result = await window.storage.set(STORAGE_KEY, JSON.stringify(state), false);
+    if(result){ flashSaved(); }
+  } catch(e){
+    console.error('Storage error:', e);
+  }
+}
+
+function flashSaved(){
+  const el = document.getElementById('saveStatus');
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=> el.classList.remove('show'), 1400);
+}
+
+/* ---------- rendering ---------- */
+
+function renderWeekSelect(){
+  const sel = document.getElementById('weekSelect');
+  sel.innerHTML = '';
+  state.weeks.forEach(w => {
+    const opt = document.createElement('option');
+    opt.value = w.id;
+    opt.textContent = w.label;
+    if(w.id === currentWeekId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function renderDaySelect(){
+  const sel = document.getElementById('daySelect');
+  sel.innerHTML = '';
+  DAY_KEYS.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d;
+    opt.textContent = DAY_LABELS[d];
+    if(d === currentDay) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function renderDayPanel(){
+  const panel = document.getElementById('dayPanel');
+  panel.innerHTML = '';
+  const week = getCurrentWeek();
+  const rows = (week.days[currentDay] || []).slice().sort((a,b)=> (a.time||'').localeCompare(b.time||''));
+
+  if(rows.length === 0){
+    const empty = document.createElement('div');
+    empty.className = 'empty-note';
+    empty.textContent = 'Пока пусто. Добавьте первую строку на ' + DAY_LABELS[currentDay].toLowerCase() + '.';
+    panel.appendChild(empty);
+    return;
+  }
+
+  rows.forEach(row => panel.appendChild(buildRowCard(row)));
+}
+
+function buildRowCard(row){
+  const card = document.createElement('div');
+  card.className = 'row-card' + (row.expanded ? ' expanded' : '');
+  card.dataset.id = row.id;
+
+  const head = document.createElement('div');
+  head.className = 'row-head';
+
+  const timeInput = document.createElement('input');
+  timeInput.type = 'time';
+  timeInput.className = 'time-input';
+  timeInput.value = row.time || '09:00';
+  timeInput.addEventListener('change', e => {
+    row.time = e.target.value;
+    scheduleSave();
+    renderDayPanel();
+  });
+
+  const titleInput = document.createElement('input');
+  titleInput.type = 'text';
+  titleInput.className = 'title-input';
+  titleInput.placeholder = 'Что запланировано…';
+  titleInput.value = row.title || '';
+  titleInput.addEventListener('input', e => {
+    row.title = e.target.value;
+    scheduleSave();
+  });
+
+  const chevron = document.createElement('button');
+  chevron.className = 'chevron-btn';
+  chevron.innerHTML = '&#9662;';
+  chevron.title = 'Развернуть';
+  chevron.addEventListener('click', () => {
+    row.expanded = !row.expanded;
+    scheduleSave();
+    renderDayPanel();
+  });
+
+  const del = document.createElement('button');
+  del.className = 'delete-btn';
+  del.innerHTML = '&#10005;';
+  del.title = 'Удалить строку';
+  del.addEventListener('click', () => {
+    const week = getCurrentWeek();
+    week.days[currentDay] = week.days[currentDay].filter(r => r.id !== row.id);
+    scheduleSave();
+    renderDayPanel();
+  });
+
+  head.append(timeInput, titleInput, chevron, del);
+  card.appendChild(head);
+
+  const body = document.createElement('div');
+  body.className = 'row-body';
+  const bodyInner = document.createElement('div');
+  bodyInner.className = 'row-body-inner';
+
+  const notes = document.createElement('textarea');
+  notes.className = 'notes-area';
+  notes.placeholder = 'Дополнительная информация, детали, заметки…';
+  notes.value = row.notes || '';
+  notes.addEventListener('input', e => {
+    row.notes = e.target.value;
+    scheduleSave();
+  });
+  bodyInner.appendChild(notes);
+
+  const photoZone = document.createElement('div');
+  photoZone.className = 'photo-zone';
+
+  if(row.photo){
+    const preview = document.createElement('div');
+    preview.className = 'photo-preview';
+    const img = document.createElement('img');
+    img.src = row.photo;
+    const rm = document.createElement('button');
+    rm.className = 'photo-remove';
+    rm.innerHTML = '&#10005;';
+    rm.title = 'Удалить фото';
+    rm.addEventListener('click', () => {
+      row.photo = null;
+      scheduleSave();
+      renderDayPanel();
+    });
+    preview.append(img, rm);
+    photoZone.appendChild(preview);
+  } else {
+    const label = document.createElement('label');
+    label.className = 'photo-label';
+    label.innerHTML = '&#128247; Прикрепить фото';
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if(file) handlePhotoUpload(file, row);
+    });
+    label.appendChild(input);
+    photoZone.appendChild(label);
+  }
+
+  bodyInner.appendChild(photoZone);
+  body.appendChild(bodyInner);
+  card.appendChild(body);
+
+  return card;
+}
+
+function handlePhotoUpload(file, row){
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 640;
+      let w = img.width, h = img.height;
+      if(w > h && w > maxDim){ h = Math.round(h * maxDim / w); w = maxDim; }
+      else if(h > maxDim){ w = Math.round(w * maxDim / h); h = maxDim; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      row.photo = dataUrl;
+      scheduleSave();
+      renderDayPanel();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ---------- top-level controls ---------- */
+
+function addRow(){
+  const week = getCurrentWeek();
+  week.days[currentDay].push({
+    id: uid(),
+    time: '09:00',
+    title: '',
+    notes: '',
+    photo: null,
+    expanded: true
+  });
+  scheduleSave();
+  renderDayPanel();
+}
+
+function addWeek(){
+  const n = state.weeks.length + 1;
+  const days = {};
+  DAY_KEYS.forEach(d => days[d] = []);
+  const week = { id: uid(), label: 'Неделя ' + n, days: days };
+  state.weeks.push(week);
+  currentWeekId = week.id;
+  scheduleSave();
+  renderAll();
+}
+
+function renameWeek(){
+  const week = getCurrentWeek();
+  const name = prompt('Название недели:', week.label);
+  if(name && name.trim()){
+    week.label = name.trim();
+    scheduleSave();
+    renderWeekSelect();
+  }
+}
+
+function deleteWeek(){
+  if(state.weeks.length === 1){
+    alert('Нельзя удалить единственную неделю.');
+    return;
+  }
+  const week = getCurrentWeek();
+  if(!confirm('Удалить «' + week.label + '»? Это действие нельзя отменить.')) return;
+  state.weeks = state.weeks.filter(w => w.id !== week.id);
+  currentWeekId = state.weeks[0].id;
+  scheduleSave();
+  renderAll();
+}
+
+function renderAll(){
+  renderWeekSelect();
+  renderDaySelect();
+  renderDayPanel();
+}
+
+function attachStaticListeners(){
+  document.getElementById('weekSelect').addEventListener('change', e => {
+    currentWeekId = e.target.value;
+    renderDayPanel();
+  });
+  document.getElementById('daySelect').addEventListener('change', e => {
+    currentDay = e.target.value;
+    renderDayPanel();
+  });
+  document.getElementById('addWeekBtn').addEventListener('click', addWeek);
+  document.getElementById('renameWeekBtn').addEventListener('click', renameWeek);
+  document.getElementById('deleteWeekBtn').addEventListener('click', deleteWeek);
+  document.getElementById('addRowBtn').addEventListener('click', addRow);
+}
+
+async function init(){
+  await loadState();
+  attachStaticListeners();
+  renderAll();
+}
+
+init();
+</script>
+</body>
+</html>
